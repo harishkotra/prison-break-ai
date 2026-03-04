@@ -1,0 +1,5 @@
+{
+  "name": "Prison Break AI",
+  "description": "A multi-agent physics escape simulation where agents learn to navigate hazards using AI reasoning.",
+  "requestFramePermissions": []
+}
