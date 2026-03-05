@@ -18,6 +18,10 @@ export const createWorld = (element: HTMLElement) => {
     gravity: { x: 0, y: 1 }
   });
 
+  // Increase iterations for better collision resolution (helps prevent tunneling)
+  engine.positionIterations = 10;
+  engine.velocityIterations = 6;
+
   const render = Matter.Render.create({
     element,
     engine,
@@ -36,8 +40,8 @@ export const createWorld = (element: HTMLElement) => {
   const leftWall = Matter.Bodies.rectangle(10, 300, 20, 600, { isStatic: true, render: { fillStyle: COLORS.wall } });
   const rightWall = Matter.Bodies.rectangle(790, 300, 20, 600, { isStatic: true, render: { fillStyle: COLORS.wall } });
 
-  // Exit Door
-  const exit = Matter.Bodies.rectangle(750, 540, 60, 80, { 
+  // Exit Door (made smaller so agents must enter it, not merely touch it)
+  const exit = Matter.Bodies.rectangle(750, 540, 32, 32, { 
     isStatic: true, 
     isSensor: true,
     label: "exit",
@@ -57,7 +61,7 @@ export const createWorld = (element: HTMLElement) => {
     agents.forEach(agentBody => {
       // @ts-ignore - trail is added to the agent instance which we'll need to link
       // For simplicity in this demo, we'll store trail on the body directly in App.tsx
-      if (agentBody.plugin?.trail) {
+      if (agentBody.plugin?.trail && agentBody.plugin.showTrail !== false) {
         context.beginPath();
         context.strokeStyle = agentBody.render.fillStyle as string;
         context.lineWidth = 2;
@@ -69,6 +73,56 @@ export const createWorld = (element: HTMLElement) => {
         context.stroke();
       }
     });
+    // Draw planned paths for agents (if provided in body.plugin.plan)
+    agents.forEach(agentBody => {
+      const p = agentBody.plugin?.plan as { x: number; y: number }[] | undefined;
+      const highlight = !!agentBody.plugin?.highlight;
+      const color = agentBody.plugin?.planColor || (agentBody.render.fillStyle as string) || "#fff";
+      if (p && p.length > 0) {
+        context.beginPath();
+        context.strokeStyle = highlight ? "#10b981" : (color || "#888");
+        context.lineWidth = highlight ? 3 : 2;
+        context.globalAlpha = highlight ? 0.9 : 0.6;
+        context.moveTo(p[0].x, p[0].y);
+        for (let i = 1; i < p.length; i++) {
+          context.lineTo(p[i].x, p[i].y);
+        }
+        context.stroke();
+
+        // draw waypoints
+        for (let i = 0; i < p.length; i++) {
+          context.beginPath();
+          context.fillStyle = highlight ? "#10b981" : (color || "#666");
+          const s = highlight ? 4 : 3;
+          context.arc(p[i].x, p[i].y, s, 0, Math.PI * 2);
+          context.fill();
+        }
+      }
+    });
+    // Draw bright debug markers and labels for agents so they're visible even if render settings are odd
+    agents.forEach(agentBody => {
+      try {
+        // Marker
+        context.beginPath();
+        context.fillStyle = "#ffffff";
+        context.globalAlpha = 1;
+        context.arc(agentBody.position.x, agentBody.position.y, 12, 0, Math.PI * 2);
+        context.fill();
+        context.lineWidth = 2;
+        context.strokeStyle = "#000000";
+        context.stroke();
+
+        // Label (if provided via body.plugin.id)
+        const id = agentBody.plugin?.id;
+        if (id) {
+          context.font = "12px sans-serif";
+          context.textAlign = "center";
+          context.textBaseline = "bottom";
+          context.fillStyle = "#10b981";
+          context.fillText(String(id), agentBody.position.x, agentBody.position.y - 14);
+        }
+      } catch (e) {}
+    });
     context.restore();
 
     particleSystem.render(context);
@@ -77,8 +131,19 @@ export const createWorld = (element: HTMLElement) => {
   return { engine, render, exit };
 };
 
-export const createHazards = (world: Matter.World) => {
+export const createHazards = (world: Matter.World, extraPendulums?: { x: number; y: number }[], enabled: boolean = true) => {
   const hazards: Matter.Body[] = [];
+  const addedBodies: Matter.Body[] = [];
+  const addedConstraints: Matter.Constraint[] = [];
+
+  if (!enabled) {
+    return {
+      update: (_time: number) => {},
+      hazards: [],
+      addedBodies: [],
+      addedConstraints: []
+    };
+  }
 
   // 1. Rotating Blade
   const bladePivot = Matter.Bodies.circle(200, 450, 5, { isStatic: true, render: { fillStyle: "#333" } });
@@ -114,7 +179,30 @@ export const createHazards = (world: Matter.World) => {
     render: { fillStyle: "#444" } 
   });
 
-  Matter.World.add(world, [bladePivot, blade, bladeConstraint, hammerPivot, hammerHead, hammerHandle, platform]);
+  const bodiesToAdd: Matter.Body[] = [bladePivot, blade, hammerPivot, hammerHead, platform];
+  const constraintsToAdd: Matter.Constraint[] = [bladeConstraint, hammerHandle];
+
+  // Extra pendulums from maze generator
+  const pendulums: { pivot?: Matter.Body; bob?: Matter.Body; constraint?: Matter.Constraint }[] = [];
+  if (extraPendulums && extraPendulums.length > 0) {
+    extraPendulums.forEach((p, i) => {
+      const pivot = Matter.Bodies.circle(p.x, p.y - 120, 5, { isStatic: true, render: { fillStyle: "#222" } });
+      const bob = Matter.Bodies.circle(p.x, p.y, 20, { label: "hazard", render: { fillStyle: COLORS.hazard } });
+      const c = Matter.Constraint.create({ bodyA: pivot, bodyB: bob, length: 120, stiffness: 0.1 });
+      pendulums.push({ pivot, bob, constraint: c });
+      bodiesToAdd.push(pivot, bob);
+      constraintsToAdd.push(c);
+      hazards.push(bob);
+    });
+  }
+  // Add to tracking lists so caller can remove if needed
+  bodiesToAdd.forEach(b => addedBodies.push(b));
+  constraintsToAdd.forEach(c => addedConstraints.push(c));
+
+  Matter.World.add(world, bodiesToAdd.concat(constraintsToAdd as any));
+
+  // Add the main hazards to hazards list
+  hazards.push(blade, hammerHead, platform);
 
   return {
     update: (time: number) => {
@@ -125,6 +213,8 @@ export const createHazards = (world: Matter.World) => {
       const px = 600 + Math.sin(time * 0.002) * 100;
       Matter.Body.setPosition(platform, { x: px, y: 400 });
     },
-    hazards: [blade, hammerHead, platform]
+    hazards,
+    addedBodies,
+    addedConstraints
   };
 };

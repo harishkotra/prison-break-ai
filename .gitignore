@@ -6,3 +6,42 @@ coverage/
 *.log
 .env*
 !.env.example
+
+# Editor/project metadata
+.vscode/
+.idea/
+
+# Vite / bundler caches
+.vite/
+.parcel-cache/
+
+# OS cache
+.DS_Store
+
+# npm/yarn debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Misc caches and outputs
+.cache/
+.turbo/
+.nyc_output/
+.eslintcache
+
+# Generated artifacts
+dist/
+build/
+*.tgz
+
+# Local dotfiles
+.env.local
+.env.production.local
+.env.development.local
+
+# local debug
+*.local
+
+docs/
+
+package-lock.json
