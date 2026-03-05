@@ -6,6 +6,13 @@ A local-first, browser-based multi-agent simulation where agents use determinist
 
 ## Live (local) demo
 
+![prison-break-ai](https://github.com/user-attachments/assets/82a792e6-d371-406c-a277-dc78992ea5ab)
+
+<img width="1434" height="1269" alt="Screenshot at Mar 05 15-56-39" src="https://github.com/user-attachments/assets/73989346-18f6-426f-b45a-06e1d1d17373" />
+<img width="1432" height="1270" alt="Screenshot at Mar 05 15-56-54" src="https://github.com/user-attachments/assets/4855edc9-f99f-4502-9332-9c5d63487700" />
+<img width="1438" height="1273" alt="Screenshot at Mar 05 15-57-16" src="https://github.com/user-attachments/assets/e33605ae-122a-43b0-8954-5066e74da205" />
+<img width="1434" height="1273" alt="Screenshot at Mar 05 15-57-41" src="https://github.com/user-attachments/assets/16c71b37-e0fc-4c1a-8099-9020dab2185b" />
+
 Run locally:
 
 ```bash
@@ -122,11 +129,11 @@ Mermaid diagram (in repo):
 
 ```mermaid
 flowchart LR
-  A[Browser UI (React + Vite)] --> B[Matter.js World]
+  A[Browser UI] --> B[Matter.js World]
   A --> C[HUD]
   B --> D[Agents]
   D --> E[Local A* Pathfinder]
-  D -->|Optional| F[LLM Planner (Ollama) via /api/ollama]
+  D -->|Optional| F[Ollama Planner via /api/ollama]
   F --> A
 ```
 
